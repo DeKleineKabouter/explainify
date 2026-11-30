@@ -10,6 +10,8 @@ import threading
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
 from typing import List
+from datetime import datetime
+from pathlib import Path
 
 load_dotenv()
 
@@ -21,7 +23,7 @@ client = AsyncOpenAI(
 )
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 # Prompt templates
@@ -245,9 +247,20 @@ async def main():
 
     except asyncio.CancelledError:
         logger.info("Analysis cancelled; keeping completed results.")
-        
+
+    result = json.dumps(explanations, indent=2)   
+
+    # Save the results to a JSON file for debugging purposes
+    workspace_root = sys.argv[1]
+    # out_dir = Path(config.get("outputDir")) 
+    out_dir = Path(workspace_root) / ".explainify" / "runs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"run-{datetime.now():%Y%m%d-%H%M%S}.json"
+    out_file.write_text(result, encoding="utf-8")
+    logger.info("Saved run to: %s", out_file)
+
     # Printing this ensures that the typescript file gets the explanations
-    print(json.dumps(explanations, indent=2), flush=True)
+    print(result, flush=True)
     sm.delete_semgrep_file()
 
 if __name__ == "__main__":
