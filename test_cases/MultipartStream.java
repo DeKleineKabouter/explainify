@@ -509,7 +509,7 @@ public class MultipartStream {
      * trailing <code>CRLF</code> marker. Parsing is left to the
      * application.
      *
-     * <p><strong>TODO</strong> allow limiting maximum header size to
+     * <p><strong>TO DO</strong> allow limiting maximum header size to
      * protect against abuse.
      *
      * @return The <code>header-part</code> of the current encapsulation.

@@ -75,12 +75,12 @@ DETAILED_TEMPLATE = """
 - Suggested fix: [do not mention the message, describe it as if you suggested the fix]
 """
 
+MODEL_NAME = "gemma4:31b"
 
 async def call_LLM(system_prompt: str, user_prompt: str) -> str:
     try:
-        model_name = "gemma4:31b"
         response = await client.chat.completions.create(
-            model=model_name,
+            model=MODEL_NAME,
             messages=[
                 {
                     'role': 'system',
@@ -172,6 +172,7 @@ async def main():
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
 
+    # TODO: Currently reads all files in the directory. Should be configurable.
     target_file_path = sys.argv[1]
     findings = run_semgrep(target_file_path, semgrepConfig)
 
@@ -248,19 +249,31 @@ async def main():
     except asyncio.CancelledError:
         logger.info("Analysis cancelled; keeping completed results.")
 
-    result = json.dumps(explanations, indent=2)   
+    
 
     # Save the results to a JSON file for debugging purposes
     workspace_root = sys.argv[1]
-    # out_dir = Path(config.get("outputDir")) 
+    # out_dir = Path(config.get("outputDir")) TODO: Implement this option in config
     out_dir = Path(workspace_root) / ".explainify" / "runs"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_file = out_dir / f"run-{datetime.now():%Y%m%d-%H%M%S}.json"
-    out_file.write_text(result, encoding="utf-8")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+
+    # Add metadata to the record (not sent to Typescript)
+    record = {
+        "meta": {
+                "timestamp": stamp,
+                "settings": config, 
+                "model": MODEL_NAME,
+        },
+        "explanations": explanations,
+    }
+
+    out_file = out_dir / f"run-{stamp}.json"
+    out_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
     logger.info("Saved run to: %s", out_file)
 
     # Printing this ensures that the typescript file gets the explanations
-    print(result, flush=True)
+    print(json.dumps(explanations, indent=2), flush=True)
     sm.delete_semgrep_file()
 
 if __name__ == "__main__":
