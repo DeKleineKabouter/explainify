@@ -39,6 +39,22 @@
           "default": "auto",
           "description": "Semgrep --config value: auto, a registry ruleset (p/java), or a path to rule files."
         },
+        "explainify.semgrep.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Glob patterns for files and directories to scan. If empty, the entire workspace is scanned. E.g. ['src/', '*.java']."
+        },
+        "explainify.semgrep.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Glob patterns for files and directories to exclude from the scan. This overrides files in the include list."
+        },
         "explainify.explanation.detailed": {
           "type": "boolean",
           "default": true,

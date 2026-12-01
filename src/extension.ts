@@ -81,6 +81,8 @@ export function activate(context: vscode.ExtensionContext) {
         const cfg = vscode.workspace.getConfiguration('explainify');
         const settings = {
         semgrepConfig: cfg.get<string>('semgrep.config', 'auto'),
+        semgrepInclude: cfg.get<string[]>('semgrep.include', []),
+        semgrepExclude: cfg.get<string[]>('semgrep.exclude', []),
         detailed: cfg.get<boolean>('explanation.detailed', true),
         level: cfg.get<string>('explanation.level', 'standard'),
         };

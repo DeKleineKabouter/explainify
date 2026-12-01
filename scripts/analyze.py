@@ -9,7 +9,7 @@ import Semgrep
 import threading
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
-from typing import List
+from typing import List, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -109,7 +109,12 @@ def watch_for_cancel(loop, task):
             loop.call_soon_threadsafe(task.cancel)
             return
 
-def run_semgrep(target_file: str, config: str) -> List:
+def run_semgrep(
+    target_file: str,
+    config: str,
+    include_patterns: Sequence[str] = (),
+    exclude_patterns: Sequence[str] = (),
+) -> List:
     # Using full path to the output file, otherwise it's safed somewhere else
     script_dir = os.path.dirname(os.path.abspath(__file__))
     output_file = os.path.join(script_dir, "semgrep_temp_results.json")
@@ -129,8 +134,12 @@ def run_semgrep(target_file: str, config: str) -> List:
         "--no-git-ignore",
         "--json",
         "--output", output_file,
-        target_file
     ]
+    for pattern in include_patterns:
+        cmd.extend(["--include", pattern])
+    for pattern in exclude_patterns:
+        cmd.extend(["--exclude", pattern])
+    cmd.append(target_file)
 
     try:
         subprocess.run(cmd, capture_output=True, text=True)
@@ -169,12 +178,13 @@ async def main():
     config = json.loads(os.environ.get("EXPLAINIFY_CONFIG", "{}"))
 
     semgrepConfig = config.get("semgrepConfig", "auto")
+    semgrepInclude = config.get("semgrepInclude", [])
+    semgrepExclude = config.get("semgrepExclude", [])
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
 
-    # TODO: Currently reads all files in the directory. Should be configurable.
     target_file_path = sys.argv[1]
-    findings = run_semgrep(target_file_path, semgrepConfig)
+    findings = run_semgrep(target_file_path, semgrepConfig, semgrepInclude, semgrepExclude)
 
     sm = Semgrep.Semgrep()
     sm.set_results()
