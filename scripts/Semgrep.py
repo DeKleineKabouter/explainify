@@ -19,6 +19,7 @@ class Semgrep:
             finding_details = {
                 "start_line": result['start'], 
                 "end_line": result['end'],
+                "severity": result['extra']['severity'],
                 "message": result['extra']['message'],
                 "vuln_ids": result['extra']['metadata'].get('cwe')
             }

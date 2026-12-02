@@ -55,6 +55,26 @@
           "default": [],
           "description": "Glob patterns for files and directories to exclude from the scan. This overrides files in the include list."
         },
+        "explainify.severity.semgrep": {
+          "type": "string",
+          "enum": [
+            "ERROR",
+            "INFO",
+            "WARNING"
+          ],
+          "default": "INFO",
+          "description": "Minimum severity level to include in the Semgrep scan."
+        },
+        "explainify.severity.AI": {
+          "type": "string",
+          "enum": [
+            "ERROR",
+            "INFO",
+            "WARNING"
+          ],
+          "default": "INFO",
+          "description": "Minimum severity level prompt the AI for. If higher than the Semgrep severity, some findings will still be shown but not explained."
+        },
         "explainify.explanation.detailed": {
           "type": "boolean",
           "default": true,

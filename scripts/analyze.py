@@ -77,6 +77,12 @@ DETAILED_TEMPLATE = """
 
 MODEL_NAME = "gemma4:31b"
 
+SEVERITY_RANK = {
+    "INFO": 1,
+    "WARNING": 2,
+    "ERROR": 3,
+}
+
 async def call_LLM(system_prompt: str, user_prompt: str) -> str:
     try:
         response = await client.chat.completions.create(
@@ -114,6 +120,7 @@ def run_semgrep(
     config: str,
     include_patterns: Sequence[str] = (),
     exclude_patterns: Sequence[str] = (),
+    severity_filter: str = "INFO"
 ) -> List:
     # Using full path to the output file, otherwise it's safed somewhere else
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -135,6 +142,13 @@ def run_semgrep(
         "--json",
         "--output", output_file,
     ]
+    # Filtering by severity
+    if severity_filter.upper() == "ERROR":
+        cmd.extend(["--severity", "ERROR"])
+    if severity_filter.upper() == "WARNING":
+        cmd.extend(["--severity", "ERROR", "--severity", "WARNING"])
+
+    # Adding include and exclude patterns to the command
     for pattern in include_patterns:
         cmd.extend(["--include", pattern])
     for pattern in exclude_patterns:
@@ -180,11 +194,13 @@ async def main():
     semgrepConfig = config.get("semgrepConfig", "auto")
     semgrepInclude = config.get("semgrepInclude", [])
     semgrepExclude = config.get("semgrepExclude", [])
+    severitySemgrep = config.get("semgrep.severity", "INFO")
+    severityAI = SEVERITY_RANK[config.get("explanation.severity", "INFO").upper()]
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
 
     target_file_path = sys.argv[1]
-    findings = run_semgrep(target_file_path, semgrepConfig, semgrepInclude, semgrepExclude)
+    findings = run_semgrep(target_file_path, semgrepConfig, semgrepInclude, semgrepExclude, severitySemgrep)
 
     sm = Semgrep.Semgrep()
     sm.set_results()
@@ -228,6 +244,7 @@ async def main():
                 {
                     "line": start,
                     "endLine": end,
+                    "severity": finding['severity'],
                     "message": finding['message'],
                     "ai_explanation": "Not generated.",
                     "vulnerability": finding['vuln_ids']
@@ -249,12 +266,20 @@ async def main():
     try:
         for file in user_prompts:
             for i, user_prompt in enumerate(user_prompts[file]):
+                finding_severity = SEVERITY_RANK.get(explanations[file][i]["severity"].upper(), 3)
+                # Skip the AI call if the severity is below the threshold
+                if finding_severity < severityAI:
+                    completed += 1
+                    explanations[file][i]["ai_explanation"] = "Skipped due to severity filter."
+                    logger.info(f"Skipping AI call {completed}/{total} due to severity filter.")
+                    continue
+
                 explanation = (await call_LLM(system_prompt, user_prompt)).lstrip()
                 completed += 1
                 explanations[file][i]["ai_explanation"] = explanation
 
                 # Logging the progress of the analysis
-                logger.info(f"Completed {completed}/{total} AI calls.")
+                logger.info(f"Completed AI call {completed}/{total}.")
 
     except asyncio.CancelledError:
         logger.info("Analysis cancelled; keeping completed results.")
