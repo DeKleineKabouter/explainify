@@ -41,7 +41,7 @@
         "explainify.outputDir": {
           "type": "string",
           "default": "${workspaceFolder}/.explainify/runs",
-          "markdownDescription": "Folder where run results are saved. [Choose folder](command:explainify.selectOutputDir)"
+          "markdownDescription": "Folder where run results are saved. [Choose folder](command:explainify.selectOutputDir). Can also be set relative to workspace folder, e.g. '${workspaceFolder}/.explainify/runs'"
         },
         "explainify.semgrep.config": {
           "type": "string",

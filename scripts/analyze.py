@@ -288,7 +288,6 @@ async def main():
     
 
     # Save the results to a JSON file for debugging purposes
-    workspace_root = sys.argv[1]
     out_dir = Path(outputDir) 
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
