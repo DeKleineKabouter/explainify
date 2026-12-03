@@ -55,6 +55,23 @@ export function activate(context: vscode.ExtensionContext) {
     const decorationProvider = new VulnerabilityDecorationProvider();
     context.subscriptions.push(vscode.window.registerFileDecorationProvider(decorationProvider));
 
+    // Command for selecting the output directory 
+    context.subscriptions.push(
+        vscode.commands.registerCommand('explainify.selectOutputDir', async () => {
+            const picked = await vscode.window.showOpenDialog({
+            canSelectFolders: true,
+            canSelectFiles: false,
+            canSelectMany: false,
+            openLabel: 'Select output folder',
+            });
+            if (picked) {
+            await vscode.workspace
+                .getConfiguration('explainify')
+                .update('outputDir', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+            }
+        })
+    );
+
     // TODO: Make the color depend on theme, or allow user to configure it.
     const vulnerabilityDecorationType = vscode.window.createTextEditorDecorationType({
         textDecoration: 'underline wavy yellow', 
@@ -79,6 +96,8 @@ export function activate(context: vscode.ExtensionContext) {
 
         //TODO: Add more config options, like severity filter, junior/senior developers, color scheme.
         const cfg = vscode.workspace.getConfiguration('explainify');
+        const outputDir = cfg.get<string>('outputDir', path.join(workspaceRoot, '.explainify/runs'))
+        outputDir.replace('${workspaceFolder}', workspaceRoot)
         const settings = {
         semgrepConfig: cfg.get<string>('semgrep.config', 'auto'),
         semgrepInclude: cfg.get<string[]>('semgrep.include', []),
@@ -87,6 +106,7 @@ export function activate(context: vscode.ExtensionContext) {
         severityAI: cfg.get<string>('severity.ai', 'INFO'),
         detailed: cfg.get<boolean>('explanation.detailed', true),
         level: cfg.get<string>('explanation.level', 'standard'),
+        outputDir: outputDir,
         };
         const python = cfg.get<string>('pythonPath', 'python');
 

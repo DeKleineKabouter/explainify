@@ -198,6 +198,7 @@ async def main():
     severityAI = SEVERITY_RANK[config.get("explanation.severity", "INFO").upper()]
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
+    outputDir = config.get("outputDir", "./.explainify/runs")
 
     target_file_path = sys.argv[1]
     findings = run_semgrep(target_file_path, semgrepConfig, semgrepInclude, semgrepExclude, severitySemgrep)
@@ -288,8 +289,7 @@ async def main():
 
     # Save the results to a JSON file for debugging purposes
     workspace_root = sys.argv[1]
-    # out_dir = Path(config.get("outputDir")) TODO: Implement this option in config
-    out_dir = Path(workspace_root) / ".explainify" / "runs"
+    out_dir = Path(outputDir) 
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
 

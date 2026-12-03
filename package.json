@@ -17,6 +17,10 @@
       {
         "command": "explainify.analyzeWorkspace",
         "title": "Explainify: Scan for Vulnerabilities"
+      },
+      {
+        "command": "explainify.selectOutputDir",
+        "title": "Explainify: Select Output Folder"
       }
     ],
     "themes": [
@@ -33,6 +37,11 @@
           "type": "string",
           "default": "python",
           "description": "Python interpreter used to run the analysis script."
+        },
+        "explainify.outputDir": {
+          "type": "string",
+          "default": "${workspaceFolder}/.explainify/runs",
+          "markdownDescription": "Folder where run results are saved. [Choose folder](command:explainify.selectOutputDir)"
         },
         "explainify.semgrep.config": {
           "type": "string",
