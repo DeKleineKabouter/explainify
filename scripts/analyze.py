@@ -26,7 +26,7 @@ logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx2").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
-# Prompt templates
+# System prompt templates
 SYSTEM_TEMPLATE = """
 You are an assistant with expertise in explaining
 software security vulnerabilities in code snippets. You will
@@ -39,23 +39,6 @@ Your task is:
 
 Provide your explanation by filling in the following template:
 {template}
-"""
-
-USER_TEMPLATE = """
-The code below was flagged by Semgrep. Explain the vulnerability detected in the code to
-a developer who has {level} experience in software security.
-
-Semgrep Message: "{semgrep_message}"
-
-Related CWEs: {cwe_id}
-
-Here is the code to analyze:
-
-Code Context (Surrounding lines):
-{file_lines}
-
-Vulnerable Snippet (Flagged lines):
-{code_snippet}
 """
 
 BASIC_TEMPLATE = """
@@ -75,6 +58,30 @@ DETAILED_TEMPLATE = """
 - Suggested fix: [do not mention the message, describe it as if you suggested the fix]
 """
 
+# User prompt templates
+USER_TEMPLATE = """
+The code below was flagged by Semgrep. Explain the vulnerability detected in the code to
+a developer who has {level} experience in software security.
+
+{semgrep_findings}
+
+Here is the code to analyze:
+
+Code Context (Surrounding lines):
+{file_lines}
+
+Vulnerable Snippet (Flagged lines):
+{code_snippet}
+"""
+
+SEMGREP_FINDING_TEMPLATE = """
+Semgrep Message: "{semgrep_message}"
+
+Related CWEs: {cwe_id}
+Severity: {severity}
+"""
+
+# Other constants
 MODEL_NAME = "gemma4:31b"
 
 SEVERITY_RANK = {
@@ -221,16 +228,36 @@ async def main():
             all_lines = f.readlines()
         all_lines_final = "".join(all_lines)
 
-        # Looping through the results of each file (each file can have multiple vulnerabilities)
+        findings_by_range = {}
         for finding in results_list[file]:
             start = finding['start_line']['line']
             end = finding['end_line']['line']
-            code_snippet = extract_code_context(target_file_path, file, start, end)
+            findings_by_range.setdefault((start, end), []).append(finding)
 
-            # Constructing the user and system prompts
+        # Group multiple findings with the same code range together and create a single prompt for the AI
+        for (start, end), grouped_findings in findings_by_range.items():
+            messages = [finding['message'] for finding in grouped_findings]
+            severities = [finding['severity'] for finding in grouped_findings]
+            vulnerabilities = [finding['vuln_ids'] for finding in grouped_findings]
+
+            if len(messages) > 1:
+                semgrep_findings = "Multiple Semgrep findings apply to this code range. \n"
+                for i in range(len(messages)):
+                    semgrep_findings += "Finding {i}: ".format(i=i+1) + SEMGREP_FINDING_TEMPLATE.format(
+                        semgrep_message=messages[i],
+                        cwe_id=vulnerabilities[i],
+                        severity=severities[i]
+                    ) + "\n"
+            else:
+                semgrep_findings =  SEMGREP_FINDING_TEMPLATE.format(
+                    semgrep_message=messages[0],
+                    cwe_id=vulnerabilities[0],
+                    severity=severities[0]
+                )
+
+            code_snippet = extract_code_context(target_file_path, file, start, end)
             user_prompt = USER_TEMPLATE.format(
-                semgrep_message=finding['message'],
-                cwe_id=finding['vuln_ids'],
+                semgrep_findings=semgrep_findings,
                 file_lines=all_lines_final,
                 code_snippet=code_snippet,
                 level=level
@@ -245,10 +272,10 @@ async def main():
                 {
                     "line": start,
                     "endLine": end,
-                    "severity": finding['severity'],
-                    "message": finding['message'],
+                    "severities": severities,
+                    "messages": messages,
                     "ai_explanation": "Not generated.",
-                    "vulnerability": finding['vuln_ids']
+                    "vulnerability": vulnerabilities
                 }
             )
             user_prompts[file].append(user_prompt)
@@ -261,15 +288,18 @@ async def main():
         daemon=True,
     ).start()
 
-    logger.info(f"Starting AI analysis for {total} findings.")
+    logger.info(f"Starting AI analysis for {total} finding groups.")
 
     # Only now, after parsing all the semgrep results, we do the LLM calls.
     try:
         for file in user_prompts:
             for i, user_prompt in enumerate(user_prompts[file]):
-                finding_severity = SEVERITY_RANK.get(explanations[file][i]["severity"].upper(), 3)
-                # Skip the AI call if the severity is below the threshold
-                if finding_severity < severityAI:
+                group_severity = max(
+                    SEVERITY_RANK.get(severity.upper(), 3)
+                    for severity in explanations[file][i]["severities"]
+                )
+                # Skip the AI call if every finding in the group is below the threshold.
+                if group_severity < severityAI:
                     completed += 1
                     explanations[file][i]["ai_explanation"] = "Skipped due to severity filter."
                     logger.info(f"Skipping AI call {completed}/{total} due to severity filter.")
