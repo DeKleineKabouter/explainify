@@ -94,7 +94,6 @@ export function activate(context: vscode.ExtensionContext) {
         const workspaceRoot = vscode.workspace.workspaceFolders[0].uri.fsPath;
         const scriptPath = path.join(context.extensionPath, 'scripts', 'analyze.py');
 
-        //TODO: Add more config options, like severity filter, junior/senior developers, color scheme.
         const cfg = vscode.workspace.getConfiguration('explainify');
         const outputDir = cfg.get<string>('outputDir', path.join(workspaceRoot, '.explainify/runs'))
         const resolvedOutputDir = outputDir.replace('${workspaceFolder}', workspaceRoot)
