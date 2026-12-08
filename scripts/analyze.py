@@ -198,8 +198,8 @@ async def main():
     semgrepConfig = config.get("semgrepConfig", "auto")
     semgrepInclude = config.get("semgrepInclude", [])
     semgrepExclude = config.get("semgrepExclude", [])
-    severitySemgrep = config.get("semgrep.severity", "INFO")
-    severityAI = SEVERITY_RANK[config.get("explanation.severity", "INFO").upper()]
+    severitySemgrep = config.get("severitySemgrep", "INFO")
+    severityAI = SEVERITY_RANK[config.get("severityAI", "INFO").upper()]
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
     outputDir = config.get("outputDir", "./.explainify/runs")

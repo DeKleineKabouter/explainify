@@ -110,7 +110,7 @@ export function activate(context: vscode.ExtensionContext) {
         semgrepInclude: cfg.get<string[]>('semgrep.include', []),
         semgrepExclude: cfg.get<string[]>('semgrep.exclude', []),
         severitySemgrep: cfg.get<string>('severity.semgrep', 'INFO'),
-        severityAI: cfg.get<string>('severity.ai', 'INFO'),
+        severityAI: cfg.get<string>('severity.AI', 'INFO'),
         detailed: cfg.get<boolean>('explanation.detailed', true),
         level: cfg.get<string>('explanation.level', 'standard'),
         outputDir: resolvedOutputDir,
