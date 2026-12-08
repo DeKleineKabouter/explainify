@@ -1,4 +1,5 @@
 {
+  "publisher": "nvduijl",
   "name": "explainify",
   "displayName": "Explainify",
   "description": "AI-powered vulnerability analysis",
@@ -19,6 +20,10 @@
       {
         "command": "explainify.selectOutputDir",
         "title": "Explainify: Select Output Folder"
+      },
+      {
+        "command": "explainify.setApiKey",
+        "title": "Explainify: Set API Key"
       }
     ],
     "themes": [

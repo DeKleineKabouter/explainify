@@ -8,16 +8,13 @@ import logging
 import Semgrep
 import threading
 from openai import AsyncOpenAI
-from dotenv import load_dotenv
 from typing import List, Sequence
 from datetime import datetime
 from pathlib import Path
 
-load_dotenv()
-
 client = AsyncOpenAI(
     base_url="https://chat.science.ru.nl/api",
-    api_key=os.environ["RAD_API_KEY"],
+    api_key=os.environ["LLM_API_KEY"],
     timeout=120.0,
     max_retries=0,  
 )

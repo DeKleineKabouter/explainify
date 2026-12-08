@@ -72,6 +72,14 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
+    // Command for pasting API key
+    context.subscriptions.push(
+        vscode.commands.registerCommand('explainify.setApiKey', async () => {
+            const key = await vscode.window.showInputBox({ prompt: 'API key', password: true });
+            if (key) await context.secrets.store('explainify.apiKey', key);
+        })
+    );
+
     // TODO: Make the color depend on theme, or allow user to configure it.
     const vulnerabilityDecorationType = vscode.window.createTextEditorDecorationType({
         textDecoration: 'underline wavy yellow', 
@@ -85,7 +93,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
     });
 
-    let disposable = vscode.commands.registerCommand('explainify.analyzeWorkspace', () => {
+    let disposable = vscode.commands.registerCommand('explainify.analyzeWorkspace', async () => {
         
         if (!vscode.workspace.workspaceFolders) {
             vscode.window.showErrorMessage('No project folder is open!');
@@ -108,6 +116,12 @@ export function activate(context: vscode.ExtensionContext) {
         outputDir: resolvedOutputDir,
         };
         const python = cfg.get<string>('pythonPath', 'python');
+        const apiKey = await context.secrets.get('explainify.apiKey');
+
+        if (!apiKey) {
+            vscode.window.showErrorMessage('API key is not set. Please set it using the "Explainify: Set API Key" command.');
+            return;
+        }
 
         outputChannel.clear();
         outputChannel.show(true);
@@ -123,8 +137,13 @@ export function activate(context: vscode.ExtensionContext) {
 
                 const pythonCommand = `${python} "${scriptPath}" "${workspaceRoot}"`;
 
-                const child = exec(pythonCommand, { env: { ...process.env, EXPLAINIFY_CONFIG: JSON.stringify(settings) } },
-                 (error, stdout, stderr) => {
+                const child = exec(pythonCommand, { 
+                    env: {
+                        ...process.env,
+                        LLM_API_KEY: apiKey,
+                        EXPLAINIFY_CONFIG: JSON.stringify(settings)
+                    }
+                }, (error, stdout, stderr) => {
                     cancellationHandler.dispose();
 
                     if (error && !stdout) {
