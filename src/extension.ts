@@ -80,16 +80,15 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
-    // TODO: Make the color depend on theme, or allow user to configure it.
+    const warningColor = new vscode.ThemeColor('editorWarning.foreground');
     const vulnerabilityDecorationType = vscode.window.createTextEditorDecorationType({
-        textDecoration: 'underline wavy yellow', 
-        overviewRulerColor: 'yellow',
+        overviewRulerColor: warningColor,
         overviewRulerLane: vscode.OverviewRulerLane.Right,
         after: {
             margin: '0 0 0 1em',
             textDecoration: 'none',
             fontWeight: 'bold',
-            color: '#ffff00' 
+            color: warningColor
         }
     });
 
@@ -238,6 +237,20 @@ export function activate(context: vscode.ExtensionContext) {
                             const startLine = (finding.line || 1) - 1;
                             const endLine = (finding.endLine || startLine + 1) - 1;
                             const range = new vscode.Range(startLine, 0, endLine, 1000);
+
+                            const message = finding.vulnerability
+                                ? String(finding.vulnerability)
+                                : 'Security Vulnerability';
+
+                            const diagnostic = new vscode.Diagnostic(
+                                range,
+                                message,
+                                vscode.DiagnosticSeverity.Warning
+                            );
+
+                            const diagnostics = diagnosticMap.get(uriStr) ?? [];
+                            diagnostics.push(diagnostic);
+                            diagnosticMap.set(uriStr, diagnostics);
                         });
 
                         diagnosticMap.forEach((diags, uriStr) => {
