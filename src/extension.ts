@@ -58,17 +58,32 @@ export function activate(context: vscode.ExtensionContext) {
     // Command for selecting the output directory 
     context.subscriptions.push(
         vscode.commands.registerCommand('explainify.selectOutputDir', async () => {
-            const picked = await vscode.window.showOpenDialog({
-            canSelectFolders: true,
-            canSelectFiles: false,
-            canSelectMany: false,
-            openLabel: 'Select output folder',
+            const targets = [
+                { label: 'User', target: vscode.ConfigurationTarget.Global },
+                ...(vscode.workspace.workspaceFolders
+                    ? [{ label: 'Workspace', target: vscode.ConfigurationTarget.Workspace }]
+                    : [])
+            ];
+
+            const selected = await vscode.window.showQuickPick(targets, {
+                placeHolder: 'Save the output folder in which settings scope?'
             });
-            if (picked) {
+            if (!selected) return;
+
+            const picked = await vscode.window.showOpenDialog({
+                canSelectFolders: true,
+                canSelectFiles: false,
+                canSelectMany: false,
+                openLabel: 'Select output folder',
+            });
+            if (!picked) return;
+
             await vscode.workspace
                 .getConfiguration('explainify')
-                .update('outputDir', picked[0].fsPath, vscode.ConfigurationTarget.Global);
-            }
+                .update('outputDir', picked[0].fsPath, selected.target);
+            vscode.window.showInformationMessage(
+                `Output folder saved to ${selected.label} settings.`
+            );
         })
     );
 
