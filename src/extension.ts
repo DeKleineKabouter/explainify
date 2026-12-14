@@ -3,6 +3,28 @@ import { exec } from 'child_process';
 import * as path from 'path';
 
 let globalFindings: any[] = [];
+let warningsVisible = true;
+
+function getFindingFilePath(finding: any): string | undefined {
+    const filePath = finding.file_path || finding.path;
+    if (!filePath) return undefined;
+
+    if (path.isAbsolute(filePath)) {
+        return filePath;
+    }
+
+    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return workspaceRoot ? path.join(workspaceRoot, filePath) : undefined;
+}
+
+function getFindingLines(finding: any): { startLine: number; endLine: number } {
+    const startLine = Math.max(0, (Number(finding.line) || 1) - 1);
+    const endLine = Math.max(
+        startLine,
+        (Number(finding.endLine) || startLine + 1) - 1
+    );
+    return { startLine, endLine };
+}
 
 // Helper function for marking the vulnerable files with a '!' and making the file names yellow
 class VulnerabilityDecorationProvider implements vscode.FileDecorationProvider {
@@ -15,23 +37,11 @@ class VulnerabilityDecorationProvider implements vscode.FileDecorationProvider {
     }
 
     provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-        if (globalFindings.length === 0) return undefined;
+        if (!warningsVisible || globalFindings.length === 0) return undefined;
 
         const fsPath = uri.fsPath;
 
-        const hasIssues = globalFindings.some(finding => {
-            const fPath = finding.file_path || finding.path;
-            if (!fPath) return false;
-
-            if (path.isAbsolute(fPath)) {
-                return fPath === fsPath;
-            } 
-            if (vscode.workspace.workspaceFolders) {
-                const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
-                return path.join(root, fPath) === fsPath;
-            }
-            return false;
-        });
+        const hasIssues = globalFindings.some(finding => getFindingFilePath(finding) === fsPath);
 
         if (hasIssues) {
             return {
@@ -106,6 +116,17 @@ export function activate(context: vscode.ExtensionContext) {
             color: warningColor
         }
     });
+    context.subscriptions.push(vulnerabilityDecorationType);
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand('explainify.toggleWarnings', () => {
+            warningsVisible = !warningsVisible;
+            renderFindings(true);
+            vscode.window.showInformationMessage(
+                `Explainify warnings ${warningsVisible ? 'shown' : 'hidden'}.`
+            );
+        })
+    );
 
     let disposable = vscode.commands.registerCommand('explainify.analyzeWorkspace', async () => {
         
@@ -223,57 +244,12 @@ export function activate(context: vscode.ExtensionContext) {
                         }
 
                         globalFindings = findings;
-
-                        decorationProvider.refresh();
+                        renderFindings(true);
 
                         if (findings.length === 0) {
                             vscode.window.showInformationMessage("Project is clean.");
-                            diagnosticCollection.clear();
-                            updateDecorations(vscode.window.activeTextEditor);
                             resolve();
                             return;
-                        }
-
-                        diagnosticCollection.clear(); 
-                        const diagnosticMap = new Map<string, vscode.Diagnostic[]>();
-
-                        findings.forEach((finding) => {
-                            let filePath = finding.file_path || finding.path;
-                            if (!filePath) return;
-
-                            let absolutePath = filePath;
-                            if (!path.isAbsolute(filePath)) {
-                                absolutePath = path.join(workspaceRoot, filePath);
-                            }
-
-                            const fileUri = vscode.Uri.file(absolutePath);
-                            const uriStr = fileUri.toString();
-                            
-                            const startLine = (finding.line || 1) - 1;
-                            const endLine = (finding.endLine || startLine + 1) - 1;
-                            const range = new vscode.Range(startLine, 0, endLine, 1000);
-
-                            const message = finding.vulnerability
-                                ? String(finding.vulnerability)
-                                : 'Security Vulnerability';
-
-                            const diagnostic = new vscode.Diagnostic(
-                                range,
-                                message,
-                                vscode.DiagnosticSeverity.Warning
-                            );
-
-                            const diagnostics = diagnosticMap.get(uriStr) ?? [];
-                            diagnostics.push(diagnostic);
-                            diagnosticMap.set(uriStr, diagnostics);
-                        });
-
-                        diagnosticMap.forEach((diags, uriStr) => {
-                            diagnosticCollection.set(vscode.Uri.parse(uriStr), diags);
-                        });
-
-                        if (vscode.window.activeTextEditor) {
-                            updateDecorations(vscode.window.activeTextEditor);
                         }
 
                         vscode.window.showInformationMessage(`Found ${findings.length} issues.`);
@@ -305,35 +281,117 @@ export function activate(context: vscode.ExtensionContext) {
         }
     }, null, context.subscriptions);
 
+    vscode.workspace.onDidChangeTextDocument(event => {
+        const changedFile = event.document.uri.fsPath;
+        let findingsChanged = false;
+
+        globalFindings.forEach(finding => {
+            if (getFindingFilePath(finding) !== changedFile) return;
+
+            const { startLine, endLine } = getFindingLines(finding);
+            let lineShift = 0;
+            let wasTouched = false;
+
+            event.contentChanges.forEach(change => {
+                const removedLines = change.range.end.line - change.range.start.line;
+                const addedLines = change.text.split('\n').length - 1;
+                const lineDelta = addedLines - removedLines;
+
+                if (change.range.end.line < startLine) {
+                    lineShift += lineDelta;
+                } else if (
+                    change.range.start.line <= endLine &&
+                    change.range.end.line >= startLine
+                ) {
+                    wasTouched = true;
+                }
+            });
+
+            if (lineShift !== 0 || wasTouched) {
+                finding.line = startLine + lineShift + 1;
+                if (finding.endLine !== undefined) {
+                    finding.endLine = endLine + lineShift + 1;
+                }
+                if (wasTouched) {
+                    finding.stale = true;
+                }
+                findingsChanged = true;
+            }
+        });
+
+        if (findingsChanged) {
+            renderFindings();
+        }
+    }, null, context.subscriptions);
+
+    function renderFindings(refreshFileDecorations = false) {
+        diagnosticCollection.clear();
+        if (refreshFileDecorations) {
+            decorationProvider.refresh();
+        }
+
+        if (warningsVisible) {
+            const diagnosticMap = new Map<string, vscode.Diagnostic[]>();
+
+            globalFindings.forEach(finding => {
+                const filePath = getFindingFilePath(finding);
+                if (!filePath) return;
+
+                const fileUri = vscode.Uri.file(filePath);
+                const { startLine, endLine } = getFindingLines(finding);
+                const range = new vscode.Range(startLine, 0, endLine, 1000);
+                const message = finding.vulnerability
+                    ? String(finding.vulnerability)
+                    : 'Security Vulnerability';
+                const diagnostic = new vscode.Diagnostic(
+                    range,
+                    message,
+                    vscode.DiagnosticSeverity.Warning
+                );
+                diagnostic.source = 'Explainify';
+
+                const uriString = fileUri.toString();
+                const diagnostics = diagnosticMap.get(uriString) ?? [];
+                diagnostics.push(diagnostic);
+                diagnosticMap.set(uriString, diagnostics);
+            });
+
+            diagnosticMap.forEach((diagnostics, uriString) => {
+                diagnosticCollection.set(vscode.Uri.parse(uriString), diagnostics);
+            });
+        }
+
+        vscode.window.visibleTextEditors.forEach(updateDecorations);
+    }
+
     function updateDecorations(editor: vscode.TextEditor | undefined) {
         if (!editor) return;
 
         const currentFilePath = editor.document.uri.fsPath;
         const decorations: vscode.DecorationOptions[] = [];
 
+        if (!warningsVisible) {
+            editor.setDecorations(vulnerabilityDecorationType, decorations);
+            return;
+        }
+
         const fileFindings = globalFindings.filter(f => {
-            const fPath = f.file_path || f.path;
-            if (path.isAbsolute(fPath)) {
-                return fPath === currentFilePath;
-            } else {
-                if (vscode.workspace.workspaceFolders) {
-                    const abs = path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, fPath);
-                    return abs === currentFilePath;
-                }
-                return false;
-            }
+            return getFindingFilePath(f) === currentFilePath;
         });
 
         fileFindings.forEach(finding => {
-            const startLine = (finding.line || 1) - 1;
-            const endLine = (finding.endLine || startLine + 1) - 1;
+            const { startLine, endLine } = getFindingLines(finding);
             const range = new vscode.Range(startLine, 0, endLine, 1000);
             const message = finding.vulnerability ? String(finding.vulnerability) : "Security Vulnerability";
+            const staleNote = finding.stale ? ' (possibly stale: source changed since scan)' : '';
+            const explanation = finding.ai_explanation
+                ? String(finding.ai_explanation)
+                : 'No explanation is available.';
 
             decorations.push({
                 range: range,
                 renderOptions: { after: { contentText: ` [${message}]` } },
-                hoverMessage: new vscode.MarkdownString(`### AI Explanation:\n${finding.ai_explanation}`)
+                hoverMessage: new vscode.MarkdownString(`### AI Explanation${staleNote}:\n${explanation}`)
             });
         });
 

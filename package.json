@@ -24,6 +24,10 @@
       {
         "command": "explainify.setApiKey",
         "title": "Explainify: Set API Key"
+      },
+      {
+        "command": "explainify.toggleWarnings",
+        "title": "Explainify: Toggle Warning Display"
       }
     ],
     "themes": [
