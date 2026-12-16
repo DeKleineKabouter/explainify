@@ -50,6 +50,11 @@
           "default": "${workspaceFolder}/.explainify/runs",
           "markdownDescription": "Folder where run results are saved. [Choose folder](command:explainify.selectOutputDir). Can also be set relative to workspace folder, e.g. '${workspaceFolder}/.explainify/runs'"
         },
+        "explainify.savePrompt": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also save the exact user prompt in the output json. This is useful for testing with LLM as a judge, but may blow up the output size."
+        },
         "explainify.semgrep.config": {
           "type": "string",
           "default": "auto",

@@ -148,6 +148,7 @@ export function activate(context: vscode.ExtensionContext) {
         severityAI: cfg.get<string>('severity.AI', 'INFO'),
         detailed: cfg.get<boolean>('explanation.detailed', true),
         level: cfg.get<string>('explanation.level', 'standard'),
+        savePrompt: cfg.get<boolean>('savePrompt', false),
         outputDir: resolvedOutputDir,
         };
         const python = cfg.get<string>('pythonPath', 'python');

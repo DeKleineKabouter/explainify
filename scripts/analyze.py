@@ -203,6 +203,7 @@ async def main():
     level = config.get("level", "beginner")
     detailed = config.get("detailed", True)
     outputDir = config.get("outputDir", "./.explainify/runs")
+    savePrompt = config.get("savePrompt", False)
 
     target_file_path = sys.argv[1]
     findings = run_semgrep(target_file_path, semgrepConfig, semgrepInclude, semgrepExclude, severitySemgrep)
@@ -271,6 +272,7 @@ async def main():
                     "endLine": end,
                     "severities": severities,
                     "messages": messages,
+                    "user_prompt": user_prompt if savePrompt else None,
                     "ai_explanation": "Not generated.",
                     "vulnerability": vulnerabilities
                 }
