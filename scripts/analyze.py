@@ -12,12 +12,22 @@ from typing import List, Sequence
 from datetime import datetime
 from pathlib import Path
 
+# AI client configuration
+# client = AsyncOpenAI(
+#     base_url="https://chat.science.ru.nl/api",
+#     api_key=os.environ["LLM_API_KEY"],
+#     timeout=120.0,
+#     max_retries=0,  
+# )
+# MODEL_NAME = "gemma4:31b"
+
 client = AsyncOpenAI(
-    base_url="https://chat.science.ru.nl/api",
-    api_key=os.environ["LLM_API_KEY"],
+    base_url="http://127.0.0.1:11435/v1",
+    api_key="ollama",   # ignored by Ollama, but required by the client
     timeout=120.0,
-    max_retries=0,  
+    max_retries=0,
 )
+MODEL_NAME = "qwen2.5-coder:7b"
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -77,9 +87,6 @@ Semgrep Message: "{semgrep_message}"
 Related CWEs: {cwe_id}
 Severity: {severity}
 """
-
-# Other constants
-MODEL_NAME = "gemma4:31b"
 
 SEVERITY_RANK = {
     "INFO": 1,
